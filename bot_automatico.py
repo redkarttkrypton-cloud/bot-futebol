@@ -84,7 +84,7 @@ def criar_cartaz_automatico(jogo):
     draw.rounded_rectangle([320, 800, 760, 890], radius=20, fill=(255, 204, 0))
     draw.text((largura / 2, 845), f"HOJE • {hora} (UTC)", font=fonte_media, fill=(12, 18, 32), anchor="mm")
 
-    draw.text((largura / 2, 1010), "@Desportohoje", font=fonte_pequena, fill=(180, 190, 210), anchor="mm")
+    draw.text((largura / 2, 1010), "sembloqueios.com", font=fonte_pequena, fill=(180, 190, 210), anchor="mm")
 
     caminho_img = f"jogo_{jogo['id']}.png"
     cartaz.convert("RGB").save(caminho_img, "PNG")
@@ -97,7 +97,8 @@ def enviar_telegram(caminho_img, casa, fora, hora, competicao):
         f"⚽ DIA DE JOGO • {competicao.upper()}\n\n"
         f"🆚 {casa} vs {fora}\n"
         f"⏰ Início: {hora} (UTC)\n\n"
-        f"📲 Segue: @Desportohoje"
+        f"https://t.me/noblock4all\n\n"
+        f"📢 https://sembloqueios.com"
     )
     with open(caminho_img, "rb") as img:
         resp = requests.post(
