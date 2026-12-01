@@ -1,6 +1,3 @@
-mkdir -p .github/workflows
-
-cat << 'EOF' > bot_automatico.py
 import os
 import requests
 import cairosvg
@@ -87,7 +84,7 @@ def criar_cartaz_automatico(jogo):
     draw.rounded_rectangle([320, 800, 760, 890], radius=20, fill=(255, 204, 0))
     draw.text((largura / 2, 845), f"HOJE • {hora} (UTC)", font=fonte_media, fill=(12, 18, 32), anchor="mm")
 
-    draw.text((largura / 2, 1010), "@Desportohoje", font=fonte_pequena, fill=(180, 190, 210), anchor="mm")
+    draw.text((largura / 2, 1010), "sembloqueios.com", font=fonte_pequena, fill=(180, 190, 210), anchor="mm")
 
     caminho_img = f"jogo_{jogo['id']}.png"
     cartaz.convert("RGB").save(caminho_img, "PNG")
@@ -100,7 +97,8 @@ def enviar_telegram(caminho_img, casa, fora, hora, competicao):
         f"⚽ DIA DE JOGO • {competicao.upper()}\n\n"
         f"🆚 {casa} vs {fora}\n"
         f"⏰ Início: {hora} (UTC)\n\n"
-        f"📲 Segue: @Desportohoje"
+        f"https://t.me/noblock4all\n\n"
+        f"📢 https://sembloqueios.com"
     )
     with open(caminho_img, "rb") as img:
         resp = requests.post(
@@ -121,39 +119,3 @@ if __name__ == "__main__":
         img, casa, fora, hora, comp = criar_cartaz_automatico(jogo)
         enviar_telegram(img, casa, fora, hora, comp)
         print(f"Publicado: {casa} vs {fora}")
-EOF
-
-cat << 'EOF' > .github/workflows/publicar.yml
-name: Publicar Jogos do Dia
-
-on:
-  schedule:
-    - cron: '0 9 * * *'
-  workflow_dispatch:
-
-jobs:
-  executar-bot:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Descarregar codigo
-        uses: actions/checkout@v4
-
-      - name: Configurar Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      - name: Instalar bibliotecas
-        run: pip install requests pillow cairosvg
-
-      - name: Correr bot de futebol
-        env:
-          FOOTBALL_API_KEY: ${{ secrets.FOOTBALL_API_KEY }}
-          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: python bot_automatico.py
-EOF
-
-git add .
-git commit -m "Adicionar bot de futebol e agendamento diario"
-git push
