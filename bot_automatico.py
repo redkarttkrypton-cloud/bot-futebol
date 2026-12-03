@@ -9,24 +9,35 @@ FOOTBALL_API_KEY = os.environ["FOOTBALL_API_KEY"]
 TELEGRAM_TOKEN = os.environ["TELEGRAM_TOKEN"]
 TELEGRAM_CHAT_ID = os.environ["TELEGRAM_CHAT_ID"]
 
-LIGAS = ["PPL", "CL", "PL", "PD"]
+# Todas as competicoes principais suportadas no plano gratuito
+LIGAS_PERMITIDAS = {
+    "PPL",  # Primeira Liga (Portugal)
+    "CL",   # UEFA Champions League
+    "PL",   # Premier League (Inglaterra)
+    "ELC",  # Championship (Inglaterra)
+    "PD",   # La Liga (Espanha)
+    "BL1",  # Bundesliga (Alemanha)
+    "FL1",  # Ligue 1 (Franca)
+    "SA",   # Serie A (Italia)
+    "DED",  # Eredivisie (Paises Baixos)
+    "BSA",  # Brasileirao Serie A
+    "EC",   # Campeonato da Europa (Euro)
+    "WC",   # Mundial FIFA
+}
 
 
 def obter_jogos_hoje():
     hoje = datetime.now().strftime("%Y-%m-%d")
     headers = {"X-Auth-Token": FOOTBALL_API_KEY}
-    todos_jogos = []
+    url = f"https://api.football-data.org/v4/matches?dateFrom={hoje}&dateTo={hoje}"
 
-    for liga in LIGAS:
-        url = f"https://api.football-data.org/v4/competitions/{liga}/matches?dateFrom={hoje}&dateTo={hoje}"
-        resposta = requests.get(url, headers=headers, timeout=15)
-        if resposta.status_code == 200:
-            jogos = resposta.json().get("matches", [])
-            todos_jogos.extend(jogos)
-        else:
-            print(f"Aviso na liga {liga}: {resposta.status_code}")
+    resposta = requests.get(url, headers=headers, timeout=15)
+    if resposta.status_code != 200:
+        print(f"Aviso na API: {resposta.status_code} - {resposta.text}")
+        return []
 
-    return todos_jogos
+    todos = resposta.json().get("matches", [])
+    return [j for j in todos if j.get("competition", {}).get("code") in LIGAS_PERMITIDAS]
 
 
 def descarregar_emblema(url_emblema):
