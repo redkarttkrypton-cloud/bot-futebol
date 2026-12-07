@@ -2,7 +2,7 @@ import os
 import requests
 import cairosvg
 from io import BytesIO
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from PIL import Image, ImageDraw, ImageFont
 
 FOOTBALL_API_KEY = os.environ["FOOTBALL_API_KEY"]
@@ -27,9 +27,12 @@ LIGAS_PERMITIDAS = {
 
 
 def obter_jogos_hoje():
-    hoje = datetime.now().strftime("%Y-%m-%d")
+    agora_utc = datetime.now(timezone.utc)
+    hoje = agora_utc.strftime("%Y-%m-%d")
+    amanha = (agora_utc + timedelta(days=1)).strftime("%Y-%m-%d")
+
     headers = {"X-Auth-Token": FOOTBALL_API_KEY}
-    url = f"https://api.football-data.org/v4/matches?dateFrom={hoje}&dateTo={hoje}"
+    url = f"https://api.football-data.org/v4/matches?dateFrom={hoje}&dateTo={amanha}"
 
     resposta = requests.get(url, headers=headers, timeout=15)
     if resposta.status_code != 200:
@@ -37,7 +40,16 @@ def obter_jogos_hoje():
         return []
 
     todos = resposta.json().get("matches", [])
-    return [j for j in todos if j.get("competition", {}).get("code") in LIGAS_PERMITIDAS]
+    print(f"Total de jogos devolvidos pela API ({hoje}): {len(todos)}")
+
+    jogos_filtrados = []
+    for j in todos:
+        data_jogo = j.get("utcDate", "")[:10]
+        cod_liga = j.get("competition", {}).get("code")
+        if data_jogo == hoje and cod_liga in LIGAS_PERMITIDAS:
+            jogos_filtrados.append(j)
+
+    return jogos_filtrados
 
 
 def descarregar_emblema(url_emblema):
@@ -129,4 +141,6 @@ if __name__ == "__main__":
     for jogo in jogos:
         img, casa, fora, hora, comp = criar_cartaz_automatico(jogo)
         enviar_telegram(img, casa, fora, hora, comp)
+        if os.path.exists(img):
+            os.remove(img)
         print(f"Publicado: {casa} vs {fora}")
