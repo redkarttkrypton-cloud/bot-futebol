@@ -2,7 +2,7 @@ import os
 import requests
 import cairosvg
 from io import BytesIO
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from PIL import Image, ImageDraw, ImageFont
 
 FOOTBALL_API_KEY = os.environ["FOOTBALL_API_KEY"]
@@ -27,29 +27,33 @@ LIGAS_PERMITIDAS = {
 
 
 def obter_jogos_hoje():
-    agora_utc = datetime.now(timezone.utc)
-    hoje = agora_utc.strftime("%Y-%m-%d")
-    amanha = (agora_utc + timedelta(days=1)).strftime("%Y-%m-%d")
-
+    hoje = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     headers = {"X-Auth-Token": FOOTBALL_API_KEY}
-    url = f"https://api.football-data.org/v4/matches?dateFrom={hoje}&dateTo={amanha}"
+
+    # Chamada direta sem filtros de data (devolve automaticamente os jogos de hoje)
+    url = "https://api.football-data.org/v4/matches"
 
     resposta = requests.get(url, headers=headers, timeout=15)
     if resposta.status_code != 200:
         print(f"Aviso na API: {resposta.status_code} - {resposta.text}")
         return []
 
-    todos = resposta.json().get("matches", [])
-    print(f"Total de jogos devolvidos pela API ({hoje}): {len(todos)}")
+    dados = resposta.json()
+    todos = dados.get("matches", [])
+    print(f"Data UTC no servidor: {hoje}")
+    print(f"Total de jogos recebidos da API: {len(todos)}")
 
-    jogos_filtrados = []
     for j in todos:
-        data_jogo = j.get("utcDate", "")[:10]
-        cod_liga = j.get("competition", {}).get("code")
-        if data_jogo == hoje and cod_liga in LIGAS_PERMITIDAS:
-            jogos_filtrados.append(j)
+        liga = j.get("competition", {}).get("code")
+        data_j = j.get("utcDate")
+        casa = j.get("homeTeam", {}).get("name")
+        fora = j.get("awayTeam", {}).get("name")
+        print(f" -> [{liga}] {data_j} | {casa} vs {fora}")
 
-    return jogos_filtrados
+    return [
+        j for j in todos
+        if j.get("competition", {}).get("code") in LIGAS_PERMITIDAS
+    ]
 
 
 def descarregar_emblema(url_emblema):
