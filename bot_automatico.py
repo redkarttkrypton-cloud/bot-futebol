@@ -124,7 +124,7 @@ def enviar_telegram(caminho_img, casa, fora, hora, competicao):
         f"⚽ DIA DE JOGO • {competicao.upper()}\n\n"
         f"🆚 {casa} vs {fora}\n"
         f"⏰ Início: {hora} (UTC)\n\n"
-        f"https://t.me/noblock4all\n\n"
+     
         f"📢 https://sembloqueios.com"
     )
     with open(caminho_img, "rb") as img:
