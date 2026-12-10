@@ -19,7 +19,8 @@ jobs:
 
       - name: Instalar bibliotecas
         run: pip install requests pillow cairosvg
-- name: Correr bot de futebol
+
+      - name: Correr bot de futebol
         env:
           FOOTBALL_API_KEY: ${{ secrets.FOOTBALL_API_KEY }}
           RAPIDAPI_KEY: ${{ secrets.RAPIDAPI_KEY }}
