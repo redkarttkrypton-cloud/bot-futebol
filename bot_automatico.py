@@ -41,52 +41,83 @@ LIGAS_RAPIDAPI_IDS = {
     9405: "Taça da Liga",
 }
 
-# Nomes alternativos para garantir acerto imediato na pesquisa de emblemas
-ALIASES_EQUIPAS = {
-    "sc braga": "Sporting Braga",
+# Nomes exatos das paginas na Wikipedia em ingles para acertar no emblema oficial
+WIKI_EQUIPAS = {
+    "sc braga": "S.C. Braga",
     "brann": "SK Brann",
-    "fk jablonec": "Jablonec",
+    "fk jablonec": "FK Jablonec",
     "trabzonspor": "Trabzonspor",
-    "olympique de marseille": "Marseille",
-    "celta vigo": "Celta Vigo",
-    "bayer leverkusen": "Bayer Leverkusen",
-    "besiktas": "Besiktas",
-    "ofi crete": "OFI Crete",
-    "benfica": "Benfica",
+    "olympique de marseille": "Olympique de Marseille",
+    "celta vigo": "RC Celta de Vigo",
+    "bayer leverkusen": "Bayer 04 Leverkusen",
+    "besiktas": "Beşiktaş J.K.",
+    "ofi crete": "OFI Crete F.C.",
+    "benfica": "S.L. Benfica",
     "fc porto": "FC Porto",
     "sporting cp": "Sporting CP",
-    "vitoria sc": "Vitoria Guimaraes",
+    "vitoria sc": "Vitória S.C.",
+    "torreense": "S.C.U. Torreense",
+    "real sociedad": "Real Sociedad",
     "az alkmaar": "AZ Alkmaar",
-    "sturm graz": "Sturm Graz",
-    "nk celje": "Celje",
-    "olympiacos": "Olympiacos",
+    "sturm graz": "SK Sturm Graz",
+    "nk celje": "NK Celje",
+    "olympiacos": "Olympiacos F.C.",
+    "rennes": "Stade Rennais F.C.",
+    "dinamo zagreb": "GNK Dinamo Zagreb",
+    "jagiellonia": "Jagiellonia Białystok",
+    "crystal palace": "Crystal Palace F.C.",
+    "omonia nicosia": "AC Omonia",
+    "celtic": "Celtic F.C.",
+    "hapoel beer sheva": "Hapoel Be'er Sheva F.C.",
+    "juventus": "Juventus FC",
+    "fc ararat-armenia": "FC Ararat-Armenia",
+    "n.e.c. nijmegen": "NEC Nijmegen",
+    "anderlecht": "R.S.C. Anderlecht",
+    "hoffenheim": "TSG 1899 Hoffenheim",
+    "lyon": "Olympique Lyonnais",
+    "union st. gilloise": "Royale Union Saint-Gilloise",
+    "levski sofia": "PFC Levski Sofia",
+    "lillestrom": "Lillestrøm SK",
+    "lech poznan": "Lech Poznań",
+    "ferencvaros": "Ferencvárosi TC",
+    "bournemouth": "AFC Bournemouth",
+    "viktoria plzen": "FC Viktoria Plzeň",
+    "red bull salzburg": "FC Red Bull Salzburg",
+    "sparta praha": "AC Sparta Prague",
+    "ac milan": "AC Milan",
+    "sunderland": "Sunderland A.F.C.",
     "freiburg": "SC Freiburg",
-    "panathinaikos": "Panathinaikos",
+    "panathinaikos": "Panathinaikos F.C.",
     "riga": "Riga FC",
-    "atalanta": "Atalanta",
-    "getafe": "Getafe",
-    "fc copenhagen": "FC Copenhagen",
-    "fc lugano": "Lugano",
-    "stvv": "Sint-Truiden",
-    "ajax": "Ajax",
-    "hnk hajduk split": "Hajduk Split",
-    "fc nordsjælland": "Nordsjaelland",
-    "hearts": "Heart of Midlothian",
-    "fc thun": "Thun",
-    "kaa gent": "Gent",
-    "brighton": "Brighton",
-    "monaco": "Monaco",
-    "aarhus": "AGF Aarhus",
+    "atalanta": "Atalanta BC",
+    "getafe": "Getafe CF",
+    "inter escaldes": "Inter Club d'Escaldes",
+    "fc copenhagen": "F.C. Copenhagen",
+    "fc lugano": "FC Lugano",
+    "stvv": "Sint-Truidense V.V.",
+    "ajax": "AFC Ajax",
+    "hnk hajduk split": "HNK Hajduk Split",
+    "fc nordsjælland": "FC Nordsjælland",
+    "hearts": "Heart of Midlothian F.C.",
+    "borac banjaluka": "FK Borac Banja Luka",
+    "fc thun": "FC Thun",
+    "kaa gent": "K.A.A. Gent",
+    "brighton": "Brighton & Hove Albion F.C.",
+    "monaco": "AS Monaco FC",
+    "aarhus": "Aarhus Gymnastikforening",
     "twente": "FC Twente",
-    "kairat almaty": "Kairat",
-    "cs universitatea craiova": "Universitatea Craiova",
-    "lincoln red imps": "Lincoln Red Imps",
-    "fc midtjylland": "Midtjylland",
-    "kups": "KuPS",
-    "cska sofia": "CSKA Sofia",
+    "kairat almaty": "FC Kairat",
+    "cs universitatea craiova": "CS Universitatea Craiova",
+    "lincoln red imps": "Lincoln Red Imps F.C.",
+    "fc midtjylland": "FC Midtjylland",
+    "kups": "Kuopion Palloseura",
+    "cska sofia": "PFC CSKA Sofia",
+    "fc iberia 1999": "FC Iberia 1999",
     "fk crvena zvezda": "Red Star Belgrade",
-    "mjällby aif": "Mjallby",
-    "pafos fc": "Pafos",
+    "mjällby aif": "Mjällby AIF",
+    "pafos fc": "Pafos FC",
+    "kf egnatia": "KF Egnatia",
+    "kauno zalgiris": "FK Kauno Žalgiris",
 }
 
 
@@ -176,11 +207,13 @@ def obter_jogos_rapidapi():
                     "utcDate": utc_str,
                     "competition": {"name": nome_liga},
                     "homeTeam": {
+                        "id": home.get("id"),
                         "name": home.get("name", "Casa"),
                         "shortName": home.get("name", "Casa"),
                         "crest": None
                     },
                     "awayTeam": {
+                        "id": away.get("id"),
                         "name": away.get("name", "Fora"),
                         "shortName": away.get("name", "Fora"),
                         "crest": None
@@ -213,7 +246,6 @@ def obter_todos_os_jogos_hoje():
 
 
 def criar_escudo_padrao(nome_equipa):
-    # Escudo elegante com as iniciais caso o logo nao exista em nenhuma API
     img = Image.new("RGBA", (240, 240), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
     draw.ellipse([15, 15, 225, 225], fill=(28, 42, 74, 255), outline=(255, 204, 0, 255), width=6)
@@ -227,64 +259,52 @@ def criar_escudo_padrao(nome_equipa):
     return img
 
 
-def procurar_url_emblema(nome_equipa):
-    chave = nome_equipa.strip().lower()
-    nome_mapeado = ALIASES_EQUIPAS.get(chave, nome_equipa)
-    sem_acentos = remover_acentos(nome_mapeado)
-
-    limpo = (
-        sem_acentos.replace(" FC", "")
-        .replace("FC ", "")
-        .replace(" SC", "")
-        .replace("SC ", "")
-        .replace(" FK", "")
-        .replace("FK ", "")
-        .replace(" NK", "")
-        .replace("NK ", "")
-        .strip()
-    )
-
-    tentativas = list(dict.fromkeys([nome_mapeado, sem_acentos, limpo]))
+def procurar_emblema_wikipedia(nome_equipa):
+    # A API da Wikipedia exige um User-Agent identificativo para nunca bloquear
     headers = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-        "Accept": "application/json",
+        "User-Agent": "BotFutebolCartazes/1.0 (https://sembloqueios.com; contato@sembloqueios.com)"
     }
+    chave = nome_equipa.strip().lower()
+    titulo_direto = WIKI_EQUIPAS.get(chave)
 
-    # Fonte 1: TheSportsDB (com pausa para respeitar rate-limit)
-    for termo in tentativas:
+    # 1. Tentar titulo exato se estiver no dicionario
+    if titulo_direto:
         try:
-            url = f"https://www.thesportsdb.com/api/v1/json/3/searchteams.php?t={requests.utils.quote(termo)}"
-            resp = requests.get(url, headers=headers, timeout=10)
-            time.sleep(0.45)
+            url_summary = f"https://en.wikipedia.org/api/rest_v1/page/summary/{requests.utils.quote(titulo_direto)}"
+            resp = requests.get(url_summary, headers=headers, timeout=10)
             if resp.status_code == 200:
-                equipas = resp.json().get("teams") or []
-                for eq in equipas:
-                    if eq.get("strSport") == "Soccer" and eq.get("strBadge"):
-                        badge = eq["strBadge"]
-                        print(f"  [Logo OK - SportsDB] {nome_equipa} -> {badge}")
-                        return badge
-            else:
-                print(f"  [SportsDB HTTP {resp.status_code}] para {termo}")
-        except Exception as e:
-            print(f"  [Erro SportsDB] {termo}: {e}")
-
-    # Fonte 2: API publica Sofascore (autocomplete)
-    for termo in tentativas[:2]:
-        try:
-            url_sofa = f"https://api.sofascore.com/api/v1/search/teams?q={requests.utils.quote(termo)}&page=0"
-            resp = requests.get(url_sofa, headers=headers, timeout=10)
-            if resp.status_code == 200:
-                resultados = resp.json().get("teams") or []
-                for item in resultados:
-                    if item.get("sport", {}).get("slug") == "football" and item.get("id"):
-                        team_id = item["id"]
-                        badge = f"https://api.sofascore.app/api/v1/team/{team_id}/image"
-                        print(f"  [Logo OK - Sofascore] {nome_equipa} -> {badge}")
-                        return badge
+                dados = resp.json()
+                img_url = dados.get("originalimage", {}).get("source") or dados.get("thumbnail", {}).get("source")
+                if img_url:
+                    return img_url
         except Exception:
             pass
 
-    print(f"  [Logo nao encontrado] {nome_equipa} -> usando escudo com iniciais")
+    # 2. Pesquisa dinamica na Wikipedia para qualquer outra equipa do mundo
+    for query in [f"{nome_equipa} F.C.", f"{nome_equipa} football club", nome_equipa]:
+        try:
+            url_search = (
+                "https://en.wikipedia.org/w/api.php"
+                f"?action=query&generator=search&gsrsearch={requests.utils.quote(query)}"
+                "&gsrlimit=3&prop=pageimages&piprop=original|thumbnail&pithumbsize=300&format=json"
+            )
+            resp = requests.get(url_search, headers=headers, timeout=10)
+            if resp.status_code == 200:
+                pages = resp.json().get("query", {}).get("pages", {})
+                for page in sorted(pages.values(), key=lambda x: x.get("index", 99)):
+                    titulo = page.get("title", "").lower()
+                    if any(p in titulo for p in ["f.c.", "fc", "club", "sport", "athletic", "united", "city", "real", "sporting", "benfica", "porto", "ajax", "milan", "juventus", "monaco", "braga", "lyon", "rennes"]):
+                        img_url = page.get("original", {}).get("source") or page.get("thumbnail", {}).get("source")
+                        if img_url and not img_url.lower().endswith(".jpg"):
+                            return img_url
+                # Se nenhum tiver sufixo, apanha o primeiro resultado que tenha imagem PNG/SVG
+                for page in sorted(pages.values(), key=lambda x: x.get("index", 99)):
+                    img_url = page.get("original", {}).get("source") or page.get("thumbnail", {}).get("source")
+                    if img_url and (img_url.lower().endswith(".png") or img_url.lower().endswith(".svg")):
+                        return img_url
+        except Exception:
+            pass
+
     return None
 
 
@@ -294,43 +314,54 @@ def descarregar_emblema(url_emblema, nome_equipa=""):
         return CACHE_EMBLEMAS[chave_cache].copy()
 
     if not url_emblema and nome_equipa:
-        url_emblema = procurar_url_emblema(nome_equipa)
+        url_emblema = procurar_emblema_wikipedia(nome_equipa)
 
     if not url_emblema:
+        print(f"  [Sem logo na Wiki] {nome_equipa} -> escudo iniciais")
         escudo = criar_escudo_padrao(nome_equipa)
         CACHE_EMBLEMAS[chave_cache] = escudo
         return escudo.copy()
 
     headers = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-        "Referer": "https://www.sofascore.com/"
+        "User-Agent": "BotFutebolCartazes/1.0 (https://sembloqueios.com; contato@sembloqueios.com)"
     }
 
     try:
         resp = requests.get(url_emblema, headers=headers, timeout=12)
-        if resp.status_code != 200 and nome_equipa:
-            url_alt = procurar_url_emblema(nome_equipa)
-            if url_alt:
-                resp = requests.get(url_alt, headers=headers, timeout=12)
-
         if resp.status_code != 200 or not resp.content:
+            print(f"  [Falha download HTTP {resp.status_code}] {nome_equipa}")
             escudo = criar_escudo_padrao(nome_equipa)
             CACHE_EMBLEMAS[chave_cache] = escudo
             return escudo.copy()
 
         conteudo = resp.content
-        if url_emblema.lower().endswith(".svg") or b"<svg" in conteudo[:200].lower():
+        if url_emblema.lower().endswith(".svg") or b"<svg" in conteudo[:300].lower():
             conteudo = cairosvg.svg2png(bytestring=conteudo, output_width=260, output_height=260)
 
         img = Image.open(BytesIO(conteudo)).convert("RGBA")
-        img.thumbnail((260, 260), Image.Resampling.LANCZOS)
+        img.thumbnail((250, 250), Image.Resampling.LANCZOS)
         CACHE_EMBLEMAS[chave_cache] = img
+        print(f"  [Logo OK] {nome_equipa}")
         return img.copy()
     except Exception as e:
-        print(f"Aviso ao processar imagem ({nome_equipa}): {e}")
+        print(f"  [Erro imagem {nome_equipa}]: {e}")
         escudo = criar_escudo_padrao(nome_equipa)
         CACHE_EMBLEMAS[chave_cache] = escudo
         return escudo.copy()
+
+
+def obter_fonte_ajustada(draw, texto, largura_max=430, tamanho_inicial=38):
+    tamanho = tamanho_inicial
+    while tamanho >= 22:
+        try:
+            fonte = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", tamanho)
+        except Exception:
+            return ImageFont.load_default()
+        bbox = draw.textbbox((0, 0), texto, font=fonte)
+        if (bbox[2] - bbox[0]) <= largura_max:
+            return fonte
+        tamanho -= 2
+    return fonte
 
 
 def criar_cartaz_automatico(jogo):
@@ -366,8 +397,11 @@ def criar_cartaz_automatico(jogo):
 
     draw.text((largura / 2, 470), "VS", font=fonte_grande, fill=(255, 204, 0), anchor="mm")
 
-    draw.text((280, 670), casa.upper(), font=fonte_media, fill=(255, 255, 255), anchor="mm")
-    draw.text((800, 670), fora.upper(), font=fonte_media, fill=(255, 255, 255), anchor="mm")
+    fonte_casa = obter_fonte_ajustada(draw, casa.upper(), largura_max=430, tamanho_inicial=38)
+    fonte_fora = obter_fonte_ajustada(draw, fora.upper(), largura_max=430, tamanho_inicial=38)
+
+    draw.text((280, 670), casa.upper(), font=fonte_casa, fill=(255, 255, 255), anchor="mm")
+    draw.text((800, 670), fora.upper(), font=fonte_fora, fill=(255, 255, 255), anchor="mm")
 
     draw.rounded_rectangle([320, 800, 760, 890], radius=20, fill=(255, 204, 0))
     draw.text((largura / 2, 845), f"HOJE • {hora} (UTC)", font=fonte_media, fill=(12, 18, 32), anchor="mm")
