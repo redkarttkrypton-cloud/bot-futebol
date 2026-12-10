@@ -1,5 +1,6 @@
 import os
 import time
+import unicodedata
 import requests
 import cairosvg
 from io import BytesIO
@@ -11,7 +12,6 @@ RAPIDAPI_KEY = os.environ.get("RAPIDAPI_KEY", "")
 TELEGRAM_TOKEN = os.environ["TELEGRAM_TOKEN"]
 TELEGRAM_CHAT_ID = os.environ["TELEGRAM_CHAT_ID"]
 
-# Cache em memoria para nao repetir pesquisas de emblemas
 CACHE_EMBLEMAS = {}
 
 # 1. Competicoes da football-data.org (Plano Gratuito)
@@ -40,6 +40,61 @@ LIGAS_RAPIDAPI_IDS = {
     185: "Taça de Portugal",
     9405: "Taça da Liga",
 }
+
+# Nomes alternativos para garantir acerto imediato na pesquisa de emblemas
+ALIASES_EQUIPAS = {
+    "sc braga": "Sporting Braga",
+    "brann": "SK Brann",
+    "fk jablonec": "Jablonec",
+    "trabzonspor": "Trabzonspor",
+    "olympique de marseille": "Marseille",
+    "celta vigo": "Celta Vigo",
+    "bayer leverkusen": "Bayer Leverkusen",
+    "besiktas": "Besiktas",
+    "ofi crete": "OFI Crete",
+    "benfica": "Benfica",
+    "fc porto": "FC Porto",
+    "sporting cp": "Sporting CP",
+    "vitoria sc": "Vitoria Guimaraes",
+    "az alkmaar": "AZ Alkmaar",
+    "sturm graz": "Sturm Graz",
+    "nk celje": "Celje",
+    "olympiacos": "Olympiacos",
+    "freiburg": "SC Freiburg",
+    "panathinaikos": "Panathinaikos",
+    "riga": "Riga FC",
+    "atalanta": "Atalanta",
+    "getafe": "Getafe",
+    "fc copenhagen": "FC Copenhagen",
+    "fc lugano": "Lugano",
+    "stvv": "Sint-Truiden",
+    "ajax": "Ajax",
+    "hnk hajduk split": "Hajduk Split",
+    "fc nordsjælland": "Nordsjaelland",
+    "hearts": "Heart of Midlothian",
+    "fc thun": "Thun",
+    "kaa gent": "Gent",
+    "brighton": "Brighton",
+    "monaco": "Monaco",
+    "aarhus": "AGF Aarhus",
+    "twente": "FC Twente",
+    "kairat almaty": "Kairat",
+    "cs universitatea craiova": "Universitatea Craiova",
+    "lincoln red imps": "Lincoln Red Imps",
+    "fc midtjylland": "Midtjylland",
+    "kups": "KuPS",
+    "cska sofia": "CSKA Sofia",
+    "fk crvena zvezda": "Red Star Belgrade",
+    "mjällby aif": "Mjallby",
+    "pafos fc": "Pafos",
+}
+
+
+def remover_acentos(texto):
+    return "".join(
+        c for c in unicodedata.normalize("NFD", texto)
+        if unicodedata.category(c) != "Mn"
+    )
 
 
 def obter_jogos_football_data():
@@ -123,12 +178,12 @@ def obter_jogos_rapidapi():
                     "homeTeam": {
                         "name": home.get("name", "Casa"),
                         "shortName": home.get("name", "Casa"),
-                        "crest": None  # Sera procurado automaticamente pelo nome
+                        "crest": None
                     },
                     "awayTeam": {
                         "name": away.get("name", "Fora"),
                         "shortName": away.get("name", "Fora"),
-                        "crest": None  # Sera procurado automaticamente pelo nome
+                        "crest": None
                     }
                 })
         except Exception as e:
@@ -157,53 +212,111 @@ def obter_todos_os_jogos_hoje():
     return combinados
 
 
-def procurar_url_emblema_thesportsdb(nome_equipa):
-    # Limpar sufixos comuns que dificultam a pesquisa (ex: FC, SC, AFC)
-    nomes_tentativa = [
-        nome_equipa,
-        nome_equipa.replace(" FC", "").replace("FC ", "").replace(" SC", "").replace("SC ", "").strip()
-    ]
-    for termo in dict.fromkeys(nomes_tentativa):
+def criar_escudo_padrao(nome_equipa):
+    # Escudo elegante com as iniciais caso o logo nao exista em nenhuma API
+    img = Image.new("RGBA", (240, 240), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+    draw.ellipse([15, 15, 225, 225], fill=(28, 42, 74, 255), outline=(255, 204, 0, 255), width=6)
+    palavras = [p for p in nome_equipa.split() if len(p) > 2] or nome_equipa.split()
+    iniciais = "".join(p[0] for p in palavras[:2]).upper() or "FC"
+    try:
+        fonte = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 72)
+    except Exception:
+        fonte = ImageFont.load_default()
+    draw.text((120, 120), iniciais, font=fonte, fill=(255, 255, 255), anchor="mm")
+    return img
+
+
+def procurar_url_emblema(nome_equipa):
+    chave = nome_equipa.strip().lower()
+    nome_mapeado = ALIASES_EQUIPAS.get(chave, nome_equipa)
+    sem_acentos = remover_acentos(nome_mapeado)
+
+    limpo = (
+        sem_acentos.replace(" FC", "")
+        .replace("FC ", "")
+        .replace(" SC", "")
+        .replace("SC ", "")
+        .replace(" FK", "")
+        .replace("FK ", "")
+        .replace(" NK", "")
+        .replace("NK ", "")
+        .strip()
+    )
+
+    tentativas = list(dict.fromkeys([nome_mapeado, sem_acentos, limpo]))
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+        "Accept": "application/json",
+    }
+
+    # Fonte 1: TheSportsDB (com pausa para respeitar rate-limit)
+    for termo in tentativas:
         try:
             url = f"https://www.thesportsdb.com/api/v1/json/3/searchteams.php?t={requests.utils.quote(termo)}"
-            resp = requests.get(url, timeout=8)
+            resp = requests.get(url, headers=headers, timeout=10)
+            time.sleep(0.45)
             if resp.status_code == 200:
                 equipas = resp.json().get("teams") or []
                 for eq in equipas:
                     if eq.get("strSport") == "Soccer" and eq.get("strBadge"):
-                        return eq["strBadge"]
+                        badge = eq["strBadge"]
+                        print(f"  [Logo OK - SportsDB] {nome_equipa} -> {badge}")
+                        return badge
+            else:
+                print(f"  [SportsDB HTTP {resp.status_code}] para {termo}")
+        except Exception as e:
+            print(f"  [Erro SportsDB] {termo}: {e}")
+
+    # Fonte 2: API publica Sofascore (autocomplete)
+    for termo in tentativas[:2]:
+        try:
+            url_sofa = f"https://api.sofascore.com/api/v1/search/teams?q={requests.utils.quote(termo)}&page=0"
+            resp = requests.get(url_sofa, headers=headers, timeout=10)
+            if resp.status_code == 200:
+                resultados = resp.json().get("teams") or []
+                for item in resultados:
+                    if item.get("sport", {}).get("slug") == "football" and item.get("id"):
+                        team_id = item["id"]
+                        badge = f"https://api.sofascore.app/api/v1/team/{team_id}/image"
+                        print(f"  [Logo OK - Sofascore] {nome_equipa} -> {badge}")
+                        return badge
         except Exception:
             pass
+
+    print(f"  [Logo nao encontrado] {nome_equipa} -> usando escudo com iniciais")
     return None
 
 
 def descarregar_emblema(url_emblema, nome_equipa=""):
-    chave_cache = url_emblema or nome_equipa.lower()
+    chave_cache = (url_emblema or nome_equipa).lower()
     if chave_cache in CACHE_EMBLEMAS:
         return CACHE_EMBLEMAS[chave_cache].copy()
 
-    # Se nao vier URL direto (ex: jogos do RapidAPI), procura pelo nome na TheSportsDB
     if not url_emblema and nome_equipa:
-        url_emblema = procurar_url_emblema_thesportsdb(nome_equipa)
+        url_emblema = procurar_url_emblema(nome_equipa)
 
     if not url_emblema:
-        vazio = Image.new("RGBA", (260, 260), (255, 255, 255, 0))
-        CACHE_EMBLEMAS[chave_cache] = vazio
-        return vazio
+        escudo = criar_escudo_padrao(nome_equipa)
+        CACHE_EMBLEMAS[chave_cache] = escudo
+        return escudo.copy()
+
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+        "Referer": "https://www.sofascore.com/"
+    }
 
     try:
-        headers = {"User-Agent": "Mozilla/5.0"}
-        resp = requests.get(url_emblema, headers=headers, timeout=10)
+        resp = requests.get(url_emblema, headers=headers, timeout=12)
         if resp.status_code != 200 and nome_equipa:
-            # Tenta plano B se o URL original falhar
-            url_alt = procurar_url_emblema_thesportsdb(nome_equipa)
+            url_alt = procurar_url_emblema(nome_equipa)
             if url_alt:
-                resp = requests.get(url_alt, headers=headers, timeout=10)
+                resp = requests.get(url_alt, headers=headers, timeout=12)
 
-        if resp.status_code != 200:
-            vazio = Image.new("RGBA", (260, 260), (255, 255, 255, 0))
-            CACHE_EMBLEMAS[chave_cache] = vazio
-            return vazio
+        if resp.status_code != 200 or not resp.content:
+            escudo = criar_escudo_padrao(nome_equipa)
+            CACHE_EMBLEMAS[chave_cache] = escudo
+            return escudo.copy()
 
         conteudo = resp.content
         if url_emblema.lower().endswith(".svg") or b"<svg" in conteudo[:200].lower():
@@ -214,10 +327,10 @@ def descarregar_emblema(url_emblema, nome_equipa=""):
         CACHE_EMBLEMAS[chave_cache] = img
         return img.copy()
     except Exception as e:
-        print(f"Aviso ao carregar emblema ({nome_equipa}): {e}")
-        vazio = Image.new("RGBA", (260, 260), (255, 255, 255, 0))
-        CACHE_EMBLEMAS[chave_cache] = vazio
-        return vazio
+        print(f"Aviso ao processar imagem ({nome_equipa}): {e}")
+        escudo = criar_escudo_padrao(nome_equipa)
+        CACHE_EMBLEMAS[chave_cache] = escudo
+        return escudo.copy()
 
 
 def criar_cartaz_automatico(jogo):
