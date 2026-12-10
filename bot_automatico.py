@@ -2,7 +2,7 @@ import os
 import requests
 import cairosvg
 from io import BytesIO
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from PIL import Image, ImageDraw, ImageFont
 
 FOOTBALL_API_KEY = os.environ["FOOTBALL_API_KEY"]
@@ -61,62 +61,82 @@ def obter_jogos_rapidapi():
         print("RAPIDAPI_KEY nao configurada.")
         return []
 
-    hoje_ymd = datetime.now(timezone.utc).strftime("%Y%m%d")
+    agora_utc = datetime.now(timezone.utc)
+    hoje_utc_str = agora_utc.strftime("%Y-%m-%d")
+
+    # Consultar hoje e amanha no fuso da API (+05:00) para nao perder jogos das 20h00+ UTC
+    datas_consulta = [
+        agora_utc.strftime("%Y%m%d"),
+        (agora_utc + timedelta(days=1)).strftime("%Y%m%d"),
+    ]
+
     url = "https://free-api-live-football-data.p.rapidapi.com/football-get-matches-by-date"
     headers = {
         "x-rapidapi-key": RAPIDAPI_KEY,
         "x-rapidapi-host": "free-api-live-football-data.p.rapidapi.com"
     }
-    params = {"date": hoje_ymd}
 
-    try:
-        resposta = requests.get(url, headers=headers, params=params, timeout=15)
-        if resposta.status_code != 200:
-            print(f"Aviso RapidAPI: {resposta.status_code} - {resposta.text}")
-            return []
+    jogos_convertidos = []
+    ids_vistos = set()
 
-        dados = resposta.json()
-        lista_jogos = dados.get("response", {}).get("matches", [])
-        jogos_convertidos = []
-
-        for m in lista_jogos:
-            liga_id = m.get("leagueId")
-            if liga_id not in LIGAS_RAPIDAPI_IDS:
+    for data_ymd in datas_consulta:
+        try:
+            resposta = requests.get(url, headers=headers, params={"date": data_ymd}, timeout=15)
+            if resposta.status_code != 200:
+                print(f"Aviso RapidAPI ({data_ymd}): {resposta.status_code}")
                 continue
 
-            # Converter hora do RapidAPI (+05:00) para UTC
-            tempo_raw = m.get("time", "")
-            try:
-                dt_utc = datetime.fromisoformat(tempo_raw).astimezone(timezone.utc)
-                utc_str = dt_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
-            except Exception:
-                utc_str = f"{datetime.now(timezone.utc).strftime('%Y-%m-%d')}T00:00:00Z"
+            lista_jogos = resposta.json().get("response", {}).get("matches", [])
 
-            home = m.get("home", {})
-            away = m.get("away", {})
-            nome_liga = LIGAS_RAPIDAPI_IDS[liga_id]
+            for m in lista_jogos:
+                match_id = m.get("id")
+                if match_id in ids_vistos:
+                    continue
 
-            jogos_convertidos.append({
-                "id": f"rapid_{m.get('id')}",
-                "utcDate": utc_str,
-                "competition": {"name": nome_liga},
-                "homeTeam": {
-                    "name": home.get("name", "Casa"),
-                    "shortName": home.get("name", "Casa"),
-                    "crest": f"https://images.fotmob.com/image_resources/logo/teamlogo/{home.get('id')}.png" if home.get("id") else None
-                },
-                "awayTeam": {
-                    "name": away.get("name", "Fora"),
-                    "shortName": away.get("name", "Fora"),
-                    "crest": f"https://images.fotmob.com/image_resources/logo/teamlogo/{away.get('id')}.png" if away.get("id") else None
-                }
-            })
+                # Converter hora do RapidAPI (+05:00) para UTC
+                tempo_raw = m.get("time", "")
+                try:
+                    dt_utc = datetime.fromisoformat(tempo_raw).astimezone(timezone.utc)
+                    data_jogo_utc = dt_utc.strftime("%Y-%m-%d")
+                    utc_str = dt_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
+                except Exception:
+                    continue
 
-        print(f"RapidAPI -> {len(jogos_convertidos)} jogos encontrados")
-        return jogos_convertidos
-    except Exception as e:
-        print(f"Erro ao consultar RapidAPI: {e}")
-        return []
+                # Garantir que o jogo e mesmo de HOJE em UTC
+                if data_jogo_utc != hoje_utc_str:
+                    continue
+
+                liga_id = m.get("leagueId")
+                home = m.get("home", {})
+                away = m.get("away", {})
+
+                if liga_id not in LIGAS_RAPIDAPI_IDS:
+                    print(f" [Ignorado leagueId={liga_id}] {home.get('name')} vs {away.get('name')}")
+                    continue
+
+                ids_vistos.add(match_id)
+                nome_liga = LIGAS_RAPIDAPI_IDS[liga_id]
+
+                jogos_convertidos.append({
+                    "id": f"rapid_{match_id}",
+                    "utcDate": utc_str,
+                    "competition": {"name": nome_liga},
+                    "homeTeam": {
+                        "name": home.get("name", "Casa"),
+                        "shortName": home.get("name", "Casa"),
+                        "crest": f"https://images.fotmob.com/image_resources/logo/teamlogo/{home.get('id')}.png" if home.get("id") else None
+                    },
+                    "awayTeam": {
+                        "name": away.get("name", "Fora"),
+                        "shortName": away.get("name", "Fora"),
+                        "crest": f"https://images.fotmob.com/image_resources/logo/teamlogo/{away.get('id')}.png" if away.get("id") else None
+                    }
+                })
+        except Exception as e:
+            print(f"Erro ao consultar RapidAPI ({data_ymd}): {e}")
+
+    print(f"RapidAPI -> {len(jogos_convertidos)} jogos encontrados")
+    return jogos_convertidos
 
 
 def obter_todos_os_jogos_hoje():
