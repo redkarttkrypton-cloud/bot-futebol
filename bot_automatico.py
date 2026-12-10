@@ -11,6 +11,9 @@ RAPIDAPI_KEY = os.environ.get("RAPIDAPI_KEY", "")
 TELEGRAM_TOKEN = os.environ["TELEGRAM_TOKEN"]
 TELEGRAM_CHAT_ID = os.environ["TELEGRAM_CHAT_ID"]
 
+# Cache em memoria para nao repetir pesquisas de emblemas
+CACHE_EMBLEMAS = {}
+
 # 1. Competicoes da football-data.org (Plano Gratuito)
 LIGAS_PERMITIDAS = {
     "PPL",  # Primeira Liga (Portugal)
@@ -120,12 +123,12 @@ def obter_jogos_rapidapi():
                     "homeTeam": {
                         "name": home.get("name", "Casa"),
                         "shortName": home.get("name", "Casa"),
-                        "crest": f"https://images.fotmob.com/image_resources/logo/teamlogo/{home.get('id')}.png" if home.get("id") else None
+                        "crest": None  # Sera procurado automaticamente pelo nome
                     },
                     "awayTeam": {
                         "name": away.get("name", "Fora"),
                         "shortName": away.get("name", "Fora"),
-                        "crest": f"https://images.fotmob.com/image_resources/logo/teamlogo/{away.get('id')}.png" if away.get("id") else None
+                        "crest": None  # Sera procurado automaticamente pelo nome
                     }
                 })
         except Exception as e:
@@ -154,23 +157,67 @@ def obter_todos_os_jogos_hoje():
     return combinados
 
 
-def descarregar_emblema(url_emblema):
+def procurar_url_emblema_thesportsdb(nome_equipa):
+    # Limpar sufixos comuns que dificultam a pesquisa (ex: FC, SC, AFC)
+    nomes_tentativa = [
+        nome_equipa,
+        nome_equipa.replace(" FC", "").replace("FC ", "").replace(" SC", "").replace("SC ", "").strip()
+    ]
+    for termo in dict.fromkeys(nomes_tentativa):
+        try:
+            url = f"https://www.thesportsdb.com/api/v1/json/3/searchteams.php?t={requests.utils.quote(termo)}"
+            resp = requests.get(url, timeout=8)
+            if resp.status_code == 200:
+                equipas = resp.json().get("teams") or []
+                for eq in equipas:
+                    if eq.get("strSport") == "Soccer" and eq.get("strBadge"):
+                        return eq["strBadge"]
+        except Exception:
+            pass
+    return None
+
+
+def descarregar_emblema(url_emblema, nome_equipa=""):
+    chave_cache = url_emblema or nome_equipa.lower()
+    if chave_cache in CACHE_EMBLEMAS:
+        return CACHE_EMBLEMAS[chave_cache].copy()
+
+    # Se nao vier URL direto (ex: jogos do RapidAPI), procura pelo nome na TheSportsDB
+    if not url_emblema and nome_equipa:
+        url_emblema = procurar_url_emblema_thesportsdb(nome_equipa)
+
     if not url_emblema:
-        return Image.new("RGBA", (260, 260), (255, 255, 255, 0))
+        vazio = Image.new("RGBA", (260, 260), (255, 255, 255, 0))
+        CACHE_EMBLEMAS[chave_cache] = vazio
+        return vazio
+
     try:
         headers = {"User-Agent": "Mozilla/5.0"}
         resp = requests.get(url_emblema, headers=headers, timeout=10)
+        if resp.status_code != 200 and nome_equipa:
+            # Tenta plano B se o URL original falhar
+            url_alt = procurar_url_emblema_thesportsdb(nome_equipa)
+            if url_alt:
+                resp = requests.get(url_alt, headers=headers, timeout=10)
+
         if resp.status_code != 200:
-            return Image.new("RGBA", (260, 260), (255, 255, 255, 0))
+            vazio = Image.new("RGBA", (260, 260), (255, 255, 255, 0))
+            CACHE_EMBLEMAS[chave_cache] = vazio
+            return vazio
+
         conteudo = resp.content
         if url_emblema.lower().endswith(".svg") or b"<svg" in conteudo[:200].lower():
             conteudo = cairosvg.svg2png(bytestring=conteudo, output_width=260, output_height=260)
+
         img = Image.open(BytesIO(conteudo)).convert("RGBA")
         img.thumbnail((260, 260), Image.Resampling.LANCZOS)
-        return img
+        CACHE_EMBLEMAS[chave_cache] = img
+        return img.copy()
     except Exception as e:
-        print(f"Aviso ao carregar emblema ({url_emblema}): {e}")
-        return Image.new("RGBA", (260, 260), (255, 255, 255, 0))
+        print(f"Aviso ao carregar emblema ({nome_equipa}): {e}")
+        vazio = Image.new("RGBA", (260, 260), (255, 255, 255, 0))
+        CACHE_EMBLEMAS[chave_cache] = vazio
+        return vazio
 
 
 def criar_cartaz_automatico(jogo):
@@ -198,8 +245,8 @@ def criar_cartaz_automatico(jogo):
     draw.text((largura / 2, 130), "MATCH DAY", font=fonte_grande, fill=(255, 255, 255), anchor="mm")
     draw.text((largura / 2, 210), competicao.upper(), font=fonte_pequena, fill=(255, 204, 0), anchor="mm")
 
-    logo_casa = descarregar_emblema(jogo["homeTeam"].get("crest"))
-    logo_fora = descarregar_emblema(jogo["awayTeam"].get("crest"))
+    logo_casa = descarregar_emblema(jogo["homeTeam"].get("crest"), jogo["homeTeam"]["name"])
+    logo_fora = descarregar_emblema(jogo["awayTeam"].get("crest"), jogo["awayTeam"]["name"])
 
     cartaz.paste(logo_casa, (280 - logo_casa.width // 2, 470 - logo_casa.height // 2), logo_casa)
     cartaz.paste(logo_fora, (800 - logo_fora.width // 2, 470 - logo_fora.height // 2), logo_fora)
