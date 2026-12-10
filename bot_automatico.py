@@ -6,10 +6,11 @@ from datetime import datetime, timezone
 from PIL import Image, ImageDraw, ImageFont
 
 FOOTBALL_API_KEY = os.environ["FOOTBALL_API_KEY"]
+RAPIDAPI_KEY = os.environ.get("RAPIDAPI_KEY", "")
 TELEGRAM_TOKEN = os.environ["TELEGRAM_TOKEN"]
 TELEGRAM_CHAT_ID = os.environ["TELEGRAM_CHAT_ID"]
 
-# Todas as competicoes principais suportadas no plano gratuito
+# 1. Competicoes da football-data.org (Plano Gratuito)
 LIGAS_PERMITIDAS = {
     "PPL",  # Primeira Liga (Portugal)
     "CL",   # UEFA Champions League
@@ -25,42 +26,126 @@ LIGAS_PERMITIDAS = {
     "WC",   # Mundial FIFA
 }
 
+# 2. IDs das competicoes extra no RapidAPI (ID: Nome a mostrar no cartaz)
+LIGAS_RAPIDAPI_IDS = {
+    573: "UEFA Europa League",
+    10216: "UEFA Conference League",
+    8: "FA Cup",
+    138: "Copa del Rey",
+    141: "Coppa Italia",
+    185: "Taça de Portugal",
+    9405: "Taça da Liga",
+}
 
-def obter_jogos_hoje():
-    hoje = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
+def obter_jogos_football_data():
     headers = {"X-Auth-Token": FOOTBALL_API_KEY}
-
-    # Chamada direta sem filtros de data (devolve automaticamente os jogos de hoje)
     url = "https://api.football-data.org/v4/matches"
 
     resposta = requests.get(url, headers=headers, timeout=15)
     if resposta.status_code != 200:
-        print(f"Aviso na API: {resposta.status_code} - {resposta.text}")
+        print(f"Aviso football-data.org: {resposta.status_code} - {resposta.text}")
         return []
 
-    dados = resposta.json()
-    todos = dados.get("matches", [])
-    print(f"Data UTC no servidor: {hoje}")
-    print(f"Total de jogos recebidos da API: {len(todos)}")
-
-    for j in todos:
-        liga = j.get("competition", {}).get("code")
-        data_j = j.get("utcDate")
-        casa = j.get("homeTeam", {}).get("name")
-        fora = j.get("awayTeam", {}).get("name")
-        print(f" -> [{liga}] {data_j} | {casa} vs {fora}")
-
-    return [
+    todos = resposta.json().get("matches", [])
+    filtrados = [
         j for j in todos
         if j.get("competition", {}).get("code") in LIGAS_PERMITIDAS
     ]
+    print(f"football-data.org -> {len(filtrados)} jogos encontrados")
+    return filtrados
+
+
+def obter_jogos_rapidapi():
+    if not RAPIDAPI_KEY:
+        print("RAPIDAPI_KEY nao configurada.")
+        return []
+
+    hoje_ymd = datetime.now(timezone.utc).strftime("%Y%m%d")
+    url = "https://free-api-live-football-data.p.rapidapi.com/football-get-matches-by-date"
+    headers = {
+        "x-rapidapi-key": RAPIDAPI_KEY,
+        "x-rapidapi-host": "free-api-live-football-data.p.rapidapi.com"
+    }
+    params = {"date": hoje_ymd}
+
+    try:
+        resposta = requests.get(url, headers=headers, params=params, timeout=15)
+        if resposta.status_code != 200:
+            print(f"Aviso RapidAPI: {resposta.status_code} - {resposta.text}")
+            return []
+
+        dados = resposta.json()
+        lista_jogos = dados.get("response", {}).get("matches", [])
+        jogos_convertidos = []
+
+        for m in lista_jogos:
+            liga_id = m.get("leagueId")
+            if liga_id not in LIGAS_RAPIDAPI_IDS:
+                continue
+
+            # Converter hora do RapidAPI (+05:00) para UTC
+            tempo_raw = m.get("time", "")
+            try:
+                dt_utc = datetime.fromisoformat(tempo_raw).astimezone(timezone.utc)
+                utc_str = dt_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
+            except Exception:
+                utc_str = f"{datetime.now(timezone.utc).strftime('%Y-%m-%d')}T00:00:00Z"
+
+            home = m.get("home", {})
+            away = m.get("away", {})
+            nome_liga = LIGAS_RAPIDAPI_IDS[liga_id]
+
+            jogos_convertidos.append({
+                "id": f"rapid_{m.get('id')}",
+                "utcDate": utc_str,
+                "competition": {"name": nome_liga},
+                "homeTeam": {
+                    "name": home.get("name", "Casa"),
+                    "shortName": home.get("name", "Casa"),
+                    "crest": f"https://images.fotmob.com/image_resources/logo/teamlogo/{home.get('id')}.png" if home.get("id") else None
+                },
+                "awayTeam": {
+                    "name": away.get("name", "Fora"),
+                    "shortName": away.get("name", "Fora"),
+                    "crest": f"https://images.fotmob.com/image_resources/logo/teamlogo/{away.get('id')}.png" if away.get("id") else None
+                }
+            })
+
+        print(f"RapidAPI -> {len(jogos_convertidos)} jogos encontrados")
+        return jogos_convertidos
+    except Exception as e:
+        print(f"Erro ao consultar RapidAPI: {e}")
+        return []
+
+
+def obter_todos_os_jogos_hoje():
+    hoje = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    print(f"Data UTC no servidor: {hoje}")
+
+    jogos_fd = obter_jogos_football_data()
+    jogos_ra = obter_jogos_rapidapi()
+
+    vistos = set()
+    combinados = []
+    for j in jogos_fd + jogos_ra:
+        chave = (j["homeTeam"]["name"].lower(), j["awayTeam"]["name"].lower())
+        if chave not in vistos:
+            vistos.add(chave)
+            combinados.append(j)
+
+    print(f"Total combinado de jogos para publicar: {len(combinados)}")
+    return combinados
 
 
 def descarregar_emblema(url_emblema):
     if not url_emblema:
         return Image.new("RGBA", (260, 260), (255, 255, 255, 0))
     try:
-        resp = requests.get(url_emblema, timeout=10)
+        headers = {"User-Agent": "Mozilla/5.0"}
+        resp = requests.get(url_emblema, headers=headers, timeout=10)
+        if resp.status_code != 200:
+            return Image.new("RGBA", (260, 260), (255, 255, 255, 0))
         conteudo = resp.content
         if url_emblema.lower().endswith(".svg") or b"<svg" in conteudo[:200].lower():
             conteudo = cairosvg.svg2png(bytestring=conteudo, output_width=260, output_height=260)
@@ -124,7 +209,6 @@ def enviar_telegram(caminho_img, casa, fora, hora, competicao):
         f"⚽ DIA DE JOGO • {competicao.upper()}\n\n"
         f"🆚 {casa} vs {fora}\n"
         f"⏰ Início: {hora} (UTC)\n\n"
-     
         f"📢 https://sembloqueios.com"
     )
     with open(caminho_img, "rb") as img:
@@ -139,7 +223,7 @@ def enviar_telegram(caminho_img, casa, fora, hora, competicao):
 
 
 if __name__ == "__main__":
-    jogos = obter_jogos_hoje()
+    jogos = obter_todos_os_jogos_hoje()
     if not jogos:
         print("Nenhum jogo encontrado para hoje nas ligas selecionadas.")
     for jogo in jogos:
