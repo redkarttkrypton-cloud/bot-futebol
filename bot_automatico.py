@@ -1,4 +1,5 @@
 import os
+import time
 import requests
 import cairosvg
 from io import BytesIO
@@ -29,7 +30,7 @@ LIGAS_PERMITIDAS = {
 # 2. IDs das competicoes extra no RapidAPI (ID: Nome a mostrar no cartaz)
 LIGAS_RAPIDAPI_IDS = {
     573: "UEFA Europa League",
-    10216: "UEFA Conference League",
+    7685: "UEFA Conference League",
     8: "FA Cup",
     138: "Copa del Rey",
     141: "Coppa Italia",
@@ -64,7 +65,6 @@ def obter_jogos_rapidapi():
     agora_utc = datetime.now(timezone.utc)
     hoje_utc_str = agora_utc.strftime("%Y-%m-%d")
 
-    # Consultar hoje e amanha no fuso da API (+05:00) para nao perder jogos das 20h00+ UTC
     datas_consulta = [
         agora_utc.strftime("%Y%m%d"),
         (agora_utc + timedelta(days=1)).strftime("%Y%m%d"),
@@ -93,7 +93,6 @@ def obter_jogos_rapidapi():
                 if match_id in ids_vistos:
                     continue
 
-                # Converter hora do RapidAPI (+05:00) para UTC
                 tempo_raw = m.get("time", "")
                 try:
                     dt_utc = datetime.fromisoformat(tempo_raw).astimezone(timezone.utc)
@@ -102,19 +101,16 @@ def obter_jogos_rapidapi():
                 except Exception:
                     continue
 
-                # Garantir que o jogo e mesmo de HOJE em UTC
                 if data_jogo_utc != hoje_utc_str:
                     continue
 
                 liga_id = m.get("leagueId")
-                home = m.get("home", {})
-                away = m.get("away", {})
-
                 if liga_id not in LIGAS_RAPIDAPI_IDS:
-                    print(f" [Ignorado leagueId={liga_id}] {home.get('name')} vs {away.get('name')}")
                     continue
 
                 ids_vistos.add(match_id)
+                home = m.get("home", {})
+                away = m.get("away", {})
                 nome_liga = LIGAS_RAPIDAPI_IDS[liga_id]
 
                 jogos_convertidos.append({
@@ -231,15 +227,22 @@ def enviar_telegram(caminho_img, casa, fora, hora, competicao):
         f"⏰ Início: {hora} (UTC)\n\n"
         f"📢 https://sembloqueios.com"
     )
-    with open(caminho_img, "rb") as img:
-        resp = requests.post(
-            url,
-            data={"chat_id": TELEGRAM_CHAT_ID, "caption": legenda},
-            files={"photo": img},
-            timeout=20
-        )
-    if resp.status_code != 200:
-        print("Erro Telegram:", resp.text)
+    for tentativa in range(1, 4):
+        try:
+            with open(caminho_img, "rb") as img:
+                resp = requests.post(
+                    url,
+                    data={"chat_id": TELEGRAM_CHAT_ID, "caption": legenda},
+                    files={"photo": img},
+                    timeout=25
+                )
+            if resp.status_code == 200:
+                return True
+            print(f"Aviso Telegram (tentativa {tentativa}): {resp.status_code} - {resp.text}")
+        except Exception as e:
+            print(f"Erro de ligacao Telegram (tentativa {tentativa}): {e}")
+        time.sleep(3)
+    return False
 
 
 if __name__ == "__main__":
@@ -248,7 +251,11 @@ if __name__ == "__main__":
         print("Nenhum jogo encontrado para hoje nas ligas selecionadas.")
     for jogo in jogos:
         img, casa, fora, hora, comp = criar_cartaz_automatico(jogo)
-        enviar_telegram(img, casa, fora, hora, comp)
+        sucesso = enviar_telegram(img, casa, fora, hora, comp)
         if os.path.exists(img):
             os.remove(img)
-        print(f"Publicado: {casa} vs {fora}")
+        if sucesso:
+            print(f"Publicado: {casa} vs {fora}")
+        else:
+            print(f"Falhou envio: {casa} vs {fora}")
+        time.sleep(1.5)
