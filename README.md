@@ -97,8 +97,11 @@ def enviar_telegram(caminho_img, casa, fora, hora, competicao):
         f"⚽ DIA DE JOGO • {competicao.upper()}\n\n"
         f"🆚 {casa} vs {fora}\n"
         f"⏰ Início: {hora} (UTC)\n\n"
-        f"https://t.me/noblock4all\n\n"
-        f"📢 https://sembloqueios.com"
+        f"📢 https://sembloqueios.com\n"
+        f"📧 kryptongeral@protonmail.com\n"
+        f"📱 WhatsApp: wa.me/351962497987\n"
+        f"📱 Telegram: @suporte_noblock"
+    )
     )
     with open(caminho_img, "rb") as img:
         resp = requests.post(
