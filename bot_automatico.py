@@ -420,6 +420,10 @@ def enviar_telegram(caminho_img, casa, fora, hora, competicao):
         f"🆚 {casa} vs {fora}\n"
         f"⏰ Início: {hora} (UTC)\n\n"
         f"📢 https://sembloqueios.com"
+        f" 📧 kryptongeral@protonmail.com"
+        f"📱 WhatsApp: wa.me/351962497987"
+        f"📱 Telegram: @suporte_noblock"
+
     )
     for tentativa in range(1, 4):
         try:
